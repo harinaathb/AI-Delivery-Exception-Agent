@@ -1,0 +1,122 @@
+# AI Delivery Exception Agent — Multilingual Failed-Delivery Resolution
+
+![India AI Open](https://img.shields.io/badge/India_AI_Open-Round_2-0B0B12?style=flat-square)
+![AccioJob](https://img.shields.io/badge/AccioJob-Competition_Project-32CD32?style=flat-square)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-TypeScript-61DAFB?style=flat-square&logo=react&logoColor=black)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+
+An AI agent that reaches customers after a failed cash-on-delivery (COD) attempt, resolves the problem over a WhatsApp-style chat in their language, and writes the result back to the Transport Management System (TMS).
+
+Built for **India AI Open (Round 2)** by **AccioJob**.
+
+> **Status:** In development. Features, commands and structure below describe the target build.
+
+Try: _live link will be added after deployment_
+
+## The Problem
+
+Dellivery ships for 2,000 D2C brands. About 18% of COD orders fail on the first attempt, and each return to origin (RTO) costs the brand ₹150–200. Today the operations team calls customers by hand.
+
+## What Makes It Different
+
+| Idea | What it means |
+| :--- | :--- |
+| **Safe write-backs** | The LLM proposes an outcome; code validates it before anything reaches the TMS. |
+| **No double reschedules** | Idempotency keys and reconciliation handle lost responses. |
+| **Speaks the customer's language** | English, Hindi, Hinglish and Tamil. |
+| **Human in control** | Operators can take over any conversation. |
+| **Privacy first** | PII is masked in LLM prompts and logs. |
+
+## Core Features
+
+### 1. TMS Integration
+
+- Receives failed-delivery (NDR) events by webhook or polling.
+- Retries with backoff, respects the 30 requests/minute limit and follows pagination.
+
+### 2. Conversation Agent
+
+- Starts the right conversation for each failure reason.
+- Collects a new slot, corrected address with pincode check, landmark, prepaid switch or RTO confirmation.
+- Confirms before writing and sends one reminder if there is no reply.
+- Honours `STOP` and never promises refunds or discounts.
+
+### 3. Ops Console
+
+- Live shipment list with filters, conversation view and per-shipment timeline.
+- Human takeover and metrics: contacted, resolved, rescued % and time to resolve.
+- Midnight black, pure white and lime green theme.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    TMS["TMS API"] -->|"NDR events"| ORC["Agent Orchestrator"]
+    ORC <--> LLM["LLM Provider"]
+    ORC <--> CHAT["Customer Web Chat"]
+    ORC -->|"Validated, idempotent writes"| TMS
+    ORC <--> DB["PostgreSQL"]
+    DB <--> OPS["Ops Console"]
+    OPS -->|"Takeover"| ORC
+```
+
+Detailed design: [`docs/architecture.md`](docs/architecture.md)
+
+## Tech Stack
+
+| Layer | Technology |
+| :--- | :--- |
+| Frontend | React, TypeScript, Vite, Tailwind CSS |
+| Backend | Python, FastAPI, Pydantic, SQLAlchemy, Alembic |
+| Database | PostgreSQL |
+| AI | Provider-agnostic LLM interface with a mock provider |
+| Testing | pytest, Playwright |
+| Deployment | Docker Compose |
+
+## Repository Structure
+
+```text
+ai-delivery-exception-agent/
+|-- backend/              # API, agent, TMS client
+|-- frontend/             # Customer chat and ops console
+|-- docs/                 # Discovery, architecture, security, runbook
+|-- tests/
+|-- docker-compose.yml
+|-- .env.example
++-- README.md
+```
+
+## Getting Started
+
+### Prerequisites
+
+- Docker and Docker Compose
+- An LLM API key (optional with the mock provider)
+- A TMS sandbox key
+
+### Run locally
+
+```bash
+git clone https://github.com/harinaathb/ai-delivery-exception-agent.git
+cd ai-delivery-exception-agent
+cp .env.example .env
+docker compose up --build
+```
+
+Fill in `.env` using the comments in `.env.example`. Never commit `.env`.
+
+## API Reference
+
+Test hooks, available only when `ENABLE_EVAL_HOOKS=true`:
+
+| Method | Endpoint | Body | Description |
+| :-: | :--- | :--- | :--- |
+| `POST` | `/api/eval/conversations` | `{"awb", "tms_api_key"}` | Starts a conversation for a shipment |
+| `POST` | `/api/eval/conversations/{id}/messages` | `{"text"}` | Delivers a customer message and returns the replies |
+
+
+## Acknowledgements
+
+Problem statement provided through **India AI Open**, hosted by **AccioJob**. The pilot data pack is not included in this repository.

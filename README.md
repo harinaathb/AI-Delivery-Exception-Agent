@@ -1,7 +1,5 @@
 # AI Delivery Exception Agent — Multilingual Failed-Delivery Resolution
 
-![India AI Open](https://img.shields.io/badge/India_AI_Open-Round_2-0B0B12?style=flat-square)
-![AccioJob](https://img.shields.io/badge/AccioJob-Competition_Project-32CD32?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat-square&logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
 ![React](https://img.shields.io/badge/React-TypeScript-61DAFB?style=flat-square&logo=react&logoColor=black)

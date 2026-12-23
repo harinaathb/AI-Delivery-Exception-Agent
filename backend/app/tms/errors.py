@@ -57,7 +57,7 @@ def payload_hash(payload: dict[str, Any]) -> str:
 def idempotency_key_for(tenant_id: str, awb: str, action: str, payload: dict[str, Any]) -> str:
     """Deterministic key from (tenant, awb, action, payload hash)."""
     digest = hashlib.sha256(
-        f"{tenant_id}|{awb}|{action}|{payload_hash(payload)}".encode("utf-8")
+        f"{tenant_id}|{awb}|{action}|{payload_hash(payload)}".encode()
     ).hexdigest()
     return f"idem_{digest[:40]}"
 

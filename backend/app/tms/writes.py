@@ -40,7 +40,7 @@ from app.tms.errors import (
     payload_hash,
 )
 from app.tms.ratelimit import HIGH
-from app.tms.rules import validate_reattempt, validate_pincode_format
+from app.tms.rules import validate_pincode_format, validate_reattempt
 
 DEFAULT_NOTE = "Customer confirmed via chat"
 
@@ -101,9 +101,11 @@ def validate_write_payload(action: str, payload: dict[str, Any], now=None) -> di
         clean["note"] = (clean.get("note") or DEFAULT_NOTE)[:120]
     elif action == "address":
         clean["pincode"] = validate_pincode_format(clean["pincode"])
+        if not clean.get("landmark"):
+            raise RuleError("MISSING_FIELD", "Field landmark is required for address")
         clean["line1"] = clean["line1"][:250]
         clean["city"] = clean["city"][:100]
-        clean["landmark"] = (clean.get("landmark") or "")[:150] or None
+        clean["landmark"] = clean["landmark"][:150]
     elif action == "payment_mode":
         if clean["mode"] != "prepaid":
             raise RuleError("BAD_MODE", "Only prepaid is supported")
@@ -127,12 +129,15 @@ def payload_matches(action: str, payload: dict[str, Any], shipment: dict[str, An
         return False
     if action == "address":
         addr = shipment.get("address") or {}
-        return (
+        matches = (
             addr.get("line1") == payload.get("line1")
             and addr.get("city") == payload.get("city")
             and addr.get("pincode") == payload.get("pincode")
-            and (addr.get("landmark") or None) == (payload.get("landmark") or None)
         )
+        # The TMS snapshot may not echo the landmark. Compare it only when present.
+        if matches and "landmark" in addr:
+            matches = (addr.get("landmark") or None) == (payload.get("landmark") or None)
+        return matches
     if action == "payment_mode":
         return shipment.get("payment_mode") == "PREPAID_PENDING"
     if action == "rto":
@@ -159,7 +164,8 @@ def apply_shipment_snapshot(shipment_row: Shipment, snapshot: dict[str, Any]) ->
     addr = snapshot.get("address")
     if isinstance(addr, dict) and addr.get("line1"):
         shipment_row.address_line1 = addr.get("line1")
-        shipment_row.landmark = addr.get("landmark")
+        if "landmark" in addr:
+            shipment_row.landmark = addr.get("landmark")
         shipment_row.city = addr.get("city")
         shipment_row.pincode = addr.get("pincode")
 
@@ -319,7 +325,14 @@ class WriteService:
             # A row resumed from a previous run (restart, earlier ambiguity, ops retry):
             # reconcile by reading before sending anything again.
             if resuming:
-                reconciled = await self._try_reconcile(op.id, tenant_id, awb, action, payload, conversation_id)
+                reconciled = await self._try_reconcile(
+                    op.id,
+                    tenant_id=tenant_id,
+                    awb=awb,
+                    action=action,
+                    payload=payload,
+                    conversation_id=conversation_id,
+                )
                 if reconciled is not None:
                     return reconciled
                 resuming = False
@@ -386,7 +399,14 @@ class WriteService:
                 summary=f"{action} outcome unknown after attempt {attempts_done}: {result.error_code or result.status}",
                 data={"action": action, "attempt": attempts_done, "http_status": result.status},
             )
-            reconciled = await self._try_reconcile(op.id, tenant_id, awb, action, payload, conversation_id)
+            reconciled = await self._try_reconcile(
+                op.id,
+                tenant_id=tenant_id,
+                awb=awb,
+                action=action,
+                payload=payload,
+                conversation_id=conversation_id,
+            )
             if reconciled is not None:
                 return reconciled
             if attempts_done < self.max_attempts:

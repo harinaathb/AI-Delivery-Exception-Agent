@@ -9,7 +9,7 @@ An AI agent that reaches customers after a failed cash-on-delivery (COD) attempt
 
 Built for **India AI Open (Round 2)** by **AccioJob**.
 
-> **Status:** In development. Features, commands and structure below describe the target build.
+> **Status:** Phase 1 complete (discovery, architecture, TMS client, ingestion, tests, scaffold). The conversation agent, customer chat and ops console arrive in Phases 2 and 3.
 
 Try: _live link will be added after deployment_
 
@@ -77,11 +77,12 @@ Detailed design: [`docs/architecture.md`](docs/architecture.md)
 
 ```text
 ai-delivery-exception-agent/
-|-- backend/              # API, agent, TMS client
+|-- backend/              # API, agent, TMS client, tests, migrations
 |-- frontend/             # Customer chat and ops console
-|-- docs/                 # Discovery, architecture, security, runbook
-|-- tests/
+|-- docs/                 # Discovery, architecture, TMS notes, phase reviews
+|-- scripts/              # Data profiling and TMS probe tools
 |-- docker-compose.yml
+|-- Makefile
 |-- .env.example
 +-- README.md
 ```
@@ -90,30 +91,52 @@ ai-delivery-exception-agent/
 
 ### Prerequisites
 
-- Docker and Docker Compose
+- Docker and Docker Compose (or Python 3.12 / 3.13 and Node 22)
 - An LLM API key (optional with the mock provider)
 - A TMS sandbox key
 
-### Run locally
+### Run locally with Docker
 
 ```bash
-git clone https://github.com/harinaathb/ai-delivery-exception-agent.git
-cd ai-delivery-exception-agent
+git clone https://github.com/harinaathb/AI-Delivery-Exception-Agent.git
+cd AI-Delivery-Exception-Agent
 cp .env.example .env
 docker compose up --build
 ```
 
 Fill in `.env` using the comments in `.env.example`. Never commit `.env`.
 
+### Run locally without Docker (SQLite)
+
+```bash
+cd backend
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Checks: `make test`, `make lint`, `make typecheck`. Migrations: `cd backend && python -m alembic upgrade head` (uses `DATABASE_URL`).
+
 ## API Reference
 
-Test hooks, available only when `ENABLE_EVAL_HOOKS=true`:
+| Method | Endpoint | Description |
+| :-: | :--- | :--- |
+| `GET` | `/healthz` | Liveness probe |
+| `GET` | `/readyz` | Readiness probe (checks the database) |
+| `POST` | `/api/webhooks/tms` | TMS webhook hint (`X-Webhook-Token`); confirmed by a TMS read |
+| `POST` | `/api/admin/ingest/poll` | Run one NDR poll now (`X-Admin-Token`) |
+
+Test hooks, available only when `ENABLE_EVAL_HOOKS=true` (Phase 2):
 
 | Method | Endpoint | Body | Description |
 | :-: | :--- | :--- | :--- |
 | `POST` | `/api/eval/conversations` | `{"awb", "tms_api_key"}` | Starts a conversation for a shipment |
 | `POST` | `/api/eval/conversations/{id}/messages` | `{"text"}` | Delivers a customer message and returns the replies |
-
 
 ## Acknowledgements
 

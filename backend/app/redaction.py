@@ -15,7 +15,7 @@ from typing import Any
 
 # --- PII masks -------------------------------------------------------------
 
-_PHONE_RE = re.compile(r"(?<!\d)(?:\+?91[\s-]?)?([6-9]\d{9})(?!\d)")
+_PHONE_RE = re.compile(r"(?<!\d)(?:\+?91[\s-]?)?([6-9]\d{4}[\s-]?\d{5})(?!\d)")
 _EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 _LONG_DIGITS_RE = re.compile(r"(?<!\d)(\d{6,})(?!\d)")
 _BEARER_RE = re.compile(r"(?i)(bearer\s+)[A-Za-z0-9._\-]+")
@@ -80,6 +80,9 @@ def mask_text(text: str) -> str:
 def phone_hash(phone: str | None, pepper: str) -> str:
     """Keyed hash used to recognise an opted-out customer across brands."""
     digits = re.sub(r"\D", "", phone or "")
+    # Match the same number written as +91XXXXXXXXXX, 0XXXXXXXXXX or XXXXXXXXXX.
+    if len(digits) > 10:
+        digits = digits[-10:]
     return hmac.new(pepper.encode("utf-8"), digits.encode("utf-8"), hashlib.sha256).hexdigest()
 
 

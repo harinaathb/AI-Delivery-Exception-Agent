@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta, timezone
 
 IST = timezone(timedelta(hours=5, minutes=30))
 VALID_SLOTS = ("morning", "afternoon", "evening")
@@ -19,9 +19,9 @@ class RuleError(ValueError):
 
 
 def now_ist(now: datetime | None = None) -> datetime:
-    base = now or datetime.now(timezone.utc)
+    base = now or datetime.now(UTC)
     if base.tzinfo is None:
-        base = base.replace(tzinfo=timezone.utc)
+        base = base.replace(tzinfo=UTC)
     return base.astimezone(IST)
 
 
@@ -67,10 +67,14 @@ _PINCODE_RE = re.compile(r"^[1-9][0-9]{5}$")
 
 
 def is_pincode_format(pincode: str | None) -> bool:
-    return bool(pincode) and bool(_PINCODE_RE.match(pincode.strip()))
+    if not pincode:
+        return False
+    return bool(_PINCODE_RE.match(pincode.strip()))
 
 
 def validate_pincode_format(pincode: str | None) -> str:
+    if pincode is None:
+        raise RuleError("BAD_PINCODE", "Pincode must be 6 digits and not start with 0.")
     if not is_pincode_format(pincode):
         raise RuleError("BAD_PINCODE", "Pincode must be 6 digits and not start with 0.")
-    return pincode.strip()  # type: ignore[union-attr]
+    return pincode.strip()

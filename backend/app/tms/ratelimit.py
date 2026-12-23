@@ -30,7 +30,7 @@ class PriorityRateLimiter:
         self._clock = clock
         self._stamps: deque[float] = deque()
         self._cond: asyncio.Condition | None = None
-        self._cond_loop = None
+        self._cond_loop: asyncio.AbstractEventLoop | None = None
         self._high_waiting = 0
         self._cooldown_until = 0.0
         self._total_acquired = 0
@@ -67,7 +67,11 @@ class PriorityRateLimiter:
                     if len(self._stamps) >= self.limit:
                         waits.append(self._stamps[0] + self.window - now)
                     wait = min(waits) if waits else 0.02
-                    await cond.wait(timeout=max(0.005, min(wait, self.window)))
+                    try:
+                        async with asyncio.timeout(max(0.005, min(wait, self.window))):
+                            await cond.wait()
+                    except TimeoutError:
+                        pass
             finally:
                 if is_high:
                     self._high_waiting -= 1

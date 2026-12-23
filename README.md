@@ -7,9 +7,7 @@
 
 An AI agent that reaches customers after a failed cash-on-delivery (COD) attempt, resolves the problem over a WhatsApp-style chat in their language, and writes the result back to the Transport Management System (TMS).
 
-Built for **India AI Open (Round 2)** by **AccioJob**.
-
-> **Status:** Phase 1 complete (discovery, architecture, TMS client, ingestion, tests, scaffold). The conversation agent, customer chat and ops console arrive in Phases 2 and 3.
+Built for **India AI Open** by **AccioJob**
 
 Try: _live link will be added after deployment_
 

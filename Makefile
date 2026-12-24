@@ -14,7 +14,7 @@ help:
 	@echo "compose-down  docker compose down"
 
 install:
-	cd backend && $(PY) -m pip install -r requirements.txt
+	cd backend && $(PY) -m pip install -r requirements-dev.txt
 	cd frontend && npm install
 
 backend-dev:

@@ -68,6 +68,11 @@ class Settings:
     reminder_poll_interval_seconds: int = 30
     enable_reminder_scheduler: bool = True
 
+    # Hardening (Phase 4)
+    max_request_bytes: int = 1_000_000
+    data_retention_days: int = 90
+    llm_cost_per_call_usd: float = 0.0006
+
     # LLM (Phase 2)
     llm_provider: str = "mock"
     llm_api_key: str = ""
@@ -111,6 +116,9 @@ class Settings:
             enable_eval_hooks=_bool("ENABLE_EVAL_HOOKS", False),
             reminder_poll_interval_seconds=_int("REMINDER_POLL_INTERVAL_SECONDS", 30),
             enable_reminder_scheduler=_bool("ENABLE_REMINDER_SCHEDULER", True),
+            max_request_bytes=_int("MAX_REQUEST_BYTES", 1_000_000),
+            data_retention_days=_int("DATA_RETENTION_DAYS", 90),
+            llm_cost_per_call_usd=_float("LLM_COST_PER_CALL_USD", 0.0006),
             llm_provider=os.environ.get("LLM_PROVIDER", "mock"),
             llm_api_key=os.environ.get("LLM_API_KEY", ""),
             llm_model=os.environ.get("LLM_MODEL", ""),
@@ -127,6 +135,24 @@ class Settings:
 
     def is_production(self) -> bool:
         return self.environment.lower() == "production"
+
+    def production_problems(self) -> list[str]:
+        """Settings that are unsafe in production. Empty list means safe."""
+        problems: list[str] = []
+        if len(self.session_secret or "") < 16:
+            problems.append("SESSION_SECRET must be set to at least 16 characters")
+        if not self.encryption_key:
+            problems.append("ENCRYPTION_KEY must be set")
+        pepper = self.pii_hash_pepper or ""
+        if len(pepper) < 16 or pepper == "dev-pepper-change-me":
+            problems.append("PII_HASH_PEPPER must be set to a long random value")
+        if any(origin.strip() == "*" for origin in self.cors_origins):
+            problems.append("CORS_ORIGINS must list explicit origins, not *")
+        if self.ops_admin_password and len(self.ops_admin_password) < 12:
+            problems.append("OPS_ADMIN_PASSWORD must be at least 12 characters")
+        if not self.tms_allowed_hosts:
+            problems.append("TMS_ALLOWED_HOSTS must not be empty")
+        return problems
 
     def allowed_tms_hosts(self) -> list[str]:
         hosts = set(self.tms_allowed_hosts)

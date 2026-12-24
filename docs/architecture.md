@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **Phase 3** (Phase 1 discovery/scaffold/TMS/ingestion, Phase 2 conversation agent with safety and grader hooks, Phase 3 ops console with auth, takeover and metrics). Phase 4 adds hardening, deployment and the final audit.
+Status: **Phase 4** (Phase 1 discovery/scaffold/TMS/ingestion, Phase 2 conversation agent with safety and grader hooks, Phase 3 ops console with auth, takeover and metrics, Phase 4 hardening, evaluation, deployment and compliance). See [`docs/compliance.md`](compliance.md), [`docs/evaluation.md`](evaluation.md) and [`docs/deployment.md`](deployment.md).
 
 ## 1. Components
 
@@ -240,6 +240,7 @@ One active conversation per shipment (partial unique index planned in Phase 2). 
 - Webhook payloads are untrusted; confirm with a read; no fields from the webhook are trusted.
 - SSRF: the TMS base URL is fixed from config; the webhook URL is not fetched by us. Grader hooks are limited to the sandbox TMS host.
 - Output guard for forbidden promises runs in code on every outbound message (Phase 2).
+- Phase 4 hardening: production startup check (`Settings.production_problems`), security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`), `Cache-Control: no-store` on `/api/`, request body limit (`MAX_REQUEST_BYTES` → 413 `PAYLOAD_TOO_LARGE`), login rate limit (10 failures per IP+email per 15 min), daily LLM spend cap, and message retention purge (`scripts/purge_expired_data.py`, default 90 days).
 
 ## 12. Deployment topology
 

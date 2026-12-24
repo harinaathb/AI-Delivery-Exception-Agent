@@ -58,7 +58,7 @@ flowchart LR
     OPS -->|"Takeover"| ORC
 ```
 
-Detailed design: [`docs/architecture.md`](docs/architecture.md)
+Detailed design: [`docs/architecture.md`](docs/architecture.md) · Evaluation: [`docs/evaluation.md`](docs/evaluation.md) · Deployment: [`docs/deployment.md`](docs/deployment.md) · Compliance: [`docs/compliance.md`](docs/compliance.md)
 
 ## Tech Stack
 
@@ -78,7 +78,7 @@ ai-delivery-exception-agent/
 |-- backend/              # API, agent, TMS client, tests, migrations
 |-- frontend/             # Customer chat and ops console
 |-- docs/                 # Discovery, architecture, TMS notes, phase reviews
-|-- scripts/              # Data profiling and TMS probe tools
+|-- scripts/              # Data profiling, TMS probe, eval and retention tools
 |-- docker-compose.yml
 |-- Makefile
 |-- .env.example
@@ -119,6 +119,14 @@ npm run dev
 ```
 
 Checks: `make test`, `make lint`, `make typecheck`. Migrations: `cd backend && python -m alembic upgrade head` (uses `DATABASE_URL`).
+
+Evaluation and maintenance (run from the repository root):
+
+```bash
+python scripts/eval_pack.py               # 300-conversation eval (mock LLM, fake TMS)
+python scripts/try_10_conversations.py    # 10 sample conversations
+python scripts/purge_expired_data.py      # retention dry run; add --apply to delete
+```
 
 ## API Reference
 

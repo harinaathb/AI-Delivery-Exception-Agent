@@ -119,6 +119,11 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         configure_logging(settings.log_level)
+        problems = settings.production_problems()
+        if problems:
+            if settings.is_production():
+                raise RuntimeError("Unsafe production settings: " + "; ".join(problems))
+            log.warning("unsafe_settings", extra={"problems": problems})
         engine = None
         factory = session_factory
         if factory is None:
@@ -208,12 +213,30 @@ def create_app(
         allow_headers=["Content-Type", "Authorization", "If-Match", "X-CSRF-Token", "X-Request-ID"],
     )
 
+    def _security_headers(response: JSONResponse) -> JSONResponse:
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        return response
+
     @app.middleware("http")
     async def request_context(request: Request, call_next):
         rid = request.headers.get("X-Request-ID") or uuid.uuid4().hex[:16]
         token = request_id_var.set(rid)
         started = time.perf_counter()
         try:
+            try:
+                declared = int(request.headers.get("content-length") or 0)
+            except ValueError:
+                declared = 0
+            if declared > settings.max_request_bytes:
+                too_big = JSONResponse(
+                    {"detail": {"code": "PAYLOAD_TOO_LARGE", "message": "Request body is too large."}},
+                    status_code=413,
+                )
+                too_big.headers["X-Request-ID"] = rid
+                return _security_headers(too_big)
             response = await call_next(request)
         except Exception:
             log.exception("request_error", extra={"method": request.method, "path": request.url.path})
@@ -222,6 +245,9 @@ def create_app(
             request_id_var.reset(token)
         elapsed_ms = round((time.perf_counter() - started) * 1000, 1)
         response.headers["X-Request-ID"] = rid
+        _security_headers(response)
+        if request.url.path.startswith("/api/"):
+            response.headers.setdefault("Cache-Control", "no-store")
         log.info(
             "request",
             extra={

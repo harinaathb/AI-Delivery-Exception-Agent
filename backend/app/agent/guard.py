@@ -45,7 +45,8 @@ _STOP_PATTERNS = [
     re.compile(r"(संदेश|मैसेज)[^।.!?]{0,15}(बंद|मत भेज)", re.I),
     re.compile(r"\bमुझे\b[^।.!?]{0,15}\bमत भेजो\b", re.I),
     re.compile(r"(செய்தி|மெசேஜ்)[^.!?]{0,20}(அனுப்பாதீர்கள்|நிறுத்துங்கள்)", re.I),
-    re.compile(r"(தொல்லை செய்யாதீர்கள்|மெசேஜ் அனுப்பாதீர்கள்)", re.I),
+    # "தொல்லை செய்யாதீர்கள்" ("do not disturb me") is abuse, not an opt-out.
+    re.compile(r"மெசேஜ் அனுப்பாதீர்கள்", re.I),
 ]
 
 # Phrases that contain "stop" but are not an opt-out.

@@ -7,6 +7,7 @@ The customer text passed in is already masked by the orchestrator.
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -35,6 +36,8 @@ class OpenAiCompatProvider:
         model: str,
         timeout: float = 12.0,
         transport: httpx.AsyncBaseTransport | None = None,
+        cost_per_call_usd: float = 0.0006,
+        spend_cap_usd_per_day: float = 5.0,
     ):
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
@@ -42,6 +45,24 @@ class OpenAiCompatProvider:
         self.timeout = timeout
         self._transport = transport
         self._system = load_system_prompt()
+        self.cost_per_call_usd = max(0.0, cost_per_call_usd)
+        self.spend_cap_usd_per_day = max(0.0, spend_cap_usd_per_day)
+        self._spent_day = ""
+        self._spent_usd = 0.0
+
+    def _check_spend_cap(self) -> None:
+        day = datetime.now(UTC).date().isoformat()
+        if day != self._spent_day:
+            self._spent_day = day
+            self._spent_usd = 0.0
+        if self.spend_cap_usd_per_day > 0 and self._spent_usd + self.cost_per_call_usd > self.spend_cap_usd_per_day:
+            raise LlmError("LLM daily spend cap reached")
+
+    @property
+    def spent_usd_today(self) -> float:
+        if datetime.now(UTC).date().isoformat() != self._spent_day:
+            return 0.0
+        return self._spent_usd
 
     def _endpoint(self) -> str:
         if self.base_url.endswith("/chat/completions"):
@@ -58,6 +79,7 @@ class OpenAiCompatProvider:
         state: str,
         context: dict[str, Any],
     ) -> AgentDecision:
+        self._check_spend_cap()
         user_payload = {
             "state": state,
             "language": language,
@@ -91,6 +113,8 @@ class OpenAiCompatProvider:
             data = resp.json()
             content = data["choices"][0]["message"]["content"]
             parsed = json.loads(content) if isinstance(content, str) else content
-            return AgentDecision.model_validate(parsed)
+            decision = AgentDecision.model_validate(parsed)
+            self._spent_usd += self.cost_per_call_usd
+            return decision
         except (ValueError, KeyError, IndexError, TypeError, ValidationError) as exc:
             raise LlmError("LLM returned invalid JSON") from exc

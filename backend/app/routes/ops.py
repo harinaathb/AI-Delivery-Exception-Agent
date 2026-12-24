@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hmac
 import statistics
+import time
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -59,6 +60,29 @@ TAKEABLE_STATES = {
     "PENDING_OPS",
 }
 CLOSED_STATES = {"RESOLVED", "RTO_CONFIRMED", "OPTED_OUT", "CLOSED_POLITELY"}
+
+# Login brute-force guard: at most 10 failures per IP+email in 15 minutes.
+LOGIN_WINDOW_SECONDS = 900
+LOGIN_MAX_FAILURES = 10
+_login_failures: dict[str, list[float]] = {}
+
+
+def _login_key(request: Request, email: str) -> str:
+    host = request.client.host if request.client else "unknown"
+    return f"{host}|{email}"
+
+
+def _recent_login_failures(key: str, now: float) -> list[float]:
+    recent = [t for t in _login_failures.get(key, []) if now - t < LOGIN_WINDOW_SECONDS]
+    if recent:
+        _login_failures[key] = recent
+    else:
+        _login_failures.pop(key, None)
+    return recent
+
+
+def reset_login_limiter() -> None:
+    _login_failures.clear()
 
 
 def _ctx(request: Request) -> AppContext:
@@ -161,13 +185,19 @@ async def login(body: LoginIn, request: Request) -> dict[str, Any]:
 
     ctx = _ctx(request)
     email = body.email.strip().lower()
+    key = _login_key(request, email)
+    now_mono = time.monotonic()
+    if len(_recent_login_failures(key, now_mono)) >= LOGIN_MAX_FAILURES:
+        raise _err(429, "TOO_MANY_ATTEMPTS", "Too many failed sign-in attempts. Try again later.")
     async with ctx.session_factory() as session:
         row = (await session.execute(select(User).where(User.email == email))).scalar_one_or_none()
     # Constant-ish time even for unknown email.
     stored = row.password_hash if row is not None else hash_password("no-such-user")
     ok = verify_password(body.password, stored)
     if row is None or not row.is_active or not ok:
+        _login_failures.setdefault(key, []).append(now_mono)
         raise _err(401, "BAD_CREDENTIALS", "Invalid email or password.")
+    _login_failures.pop(key, None)
     csrf = _secrets.token_urlsafe(24)
     token = create_session_token(row.id, row.role, csrf, session_secret(ctx.settings))
     return {
@@ -748,4 +778,4 @@ async def update_brand(brand_id: str, body: BrandUpdate, request: Request) -> di
     return result
 
 
-__all__ = ["router"]
+__all__ = ["router", "reset_login_limiter"]

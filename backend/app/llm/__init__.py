@@ -17,6 +17,8 @@ def build_llm(settings: Settings) -> LlmProvider:
         api_key=settings.llm_api_key,
         model=settings.llm_model or "gpt-4o-mini",
         timeout=settings.llm_timeout_seconds,
+        cost_per_call_usd=settings.llm_cost_per_call_usd,
+        spend_cap_usd_per_day=settings.llm_spend_cap_usd_per_day,
     )
 
 

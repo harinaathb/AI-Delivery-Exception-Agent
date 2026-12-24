@@ -107,7 +107,7 @@ _LANDMARK_RES = [
     re.compile(r",?\s*(?:near|landmark)\s+([^,]+)", re.I),
     re.compile(r",?\s*([^,]+?)\s+ke\s+paas\b", re.I),
     re.compile(r",?\s*([^,]+?)\s+के\s+पास\b"),
-    re.compile(r",?\s*([^,]+?)\s+அருகில்\b"),
+    re.compile(r",?\s*([^,]+?)\s+அருகில்"),
 ]
 
 _STOP_ADDRESS_WORDS = {

@@ -206,7 +206,7 @@ async def test_takeover_reply_action_and_handback(test_settings, db, ops_fake, t
         detail = r.json()
         texts = " ".join(m["text"] for m in detail["messages"])
         assert "9876543210" not in texts
-        assert "**********10" in texts
+        assert "********10" in texts
         assert detail["customer_name"] == "A*** R***"
         assert "12," not in detail["address_line1"]
         assert any(e["kind"] == "takeover" for e in detail["timeline"])

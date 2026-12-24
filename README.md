@@ -129,6 +129,32 @@ Checks: `make test`, `make lint`, `make typecheck`. Migrations: `cd backend && p
 | `POST` | `/api/webhooks/tms` | TMS webhook hint (`X-Webhook-Token`); confirmed by a TMS read |
 | `POST` | `/api/admin/ingest/poll` | Run one NDR poll now (`X-Admin-Token`) |
 
+Customer chat (tokenised link, expires after 168 h):
+
+| Method | Endpoint | Body | Description |
+| :-: | :--- | :--- | :--- |
+| `GET` | `/api/chat/{token}` | - | Conversation view with messages |
+| `POST` | `/api/chat/{token}/messages` | `{"text"}` | Sends a customer message and returns the replies |
+
+Ops console API (bearer token from `/api/auth/login`; writes also need `X-CSRF-Token`):
+
+| Method | Endpoint | Description |
+| :-: | :--- | :--- |
+| `POST` | `/api/auth/login` | Sign in; returns token, CSRF token and user |
+| `GET` | `/api/auth/me` | Current user |
+| `POST` | `/api/auth/logout` | Sign out |
+| `GET` | `/api/ops/conversations` | Filterable list (`state`, `brand_id`, `needs_attention`, `q`) |
+| `GET` | `/api/ops/attention` | Needs-attention queue |
+| `GET` | `/api/ops/conversations/{id}` | Detail with masked PII, messages, timeline, writes |
+| `POST` | `/api/ops/conversations/{id}/takeover` | Take over (needs `version` or `If-Match`) |
+| `POST` | `/api/ops/conversations/{id}/reply` | Operator reply (same promise check) |
+| `POST` | `/api/ops/conversations/{id}/actions` | Run a validated TMS action |
+| `POST` | `/api/ops/conversations/{id}/handback` | Give the conversation back to the agent |
+| `GET` | `/api/ops/metrics` | Metrics with formulas (`brand_id` optional) |
+| `GET`, `PUT` | `/api/ops/brands` | Per-brand config (admin edits) |
+
+Frontend routes: `/chat/<token>` (customer chat) and `/ops` (ops console).
+
 Test hooks, available only when `ENABLE_EVAL_HOOKS=true` (Phase 2):
 
 | Method | Endpoint | Body | Description |

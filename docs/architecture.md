@@ -1,6 +1,6 @@
 # Architecture
 
-Status: **Phase 1** (discovery, scaffold, database, TMS client, ingestion). Later phases add the agent, the console and hardening; this file is updated at each phase.
+Status: **Phase 3** (Phase 1 discovery/scaffold/TMS/ingestion, Phase 2 conversation agent with safety and grader hooks, Phase 3 ops console with auth, takeover and metrics). Phase 4 adds hardening, deployment and the final audit.
 
 ## 1. Components
 
@@ -235,7 +235,7 @@ One active conversation per shipment (partial unique index planned in Phase 2). 
 - Secrets only from env; `.env` never committed; `.env.example` documents each variable.
 - `tms_api_key` supplied to the grader hook is encrypted at rest with Fernet (`ENCRYPTION_KEY`), used only for that conversation, never logged or returned (Phase 2).
 - Customer chat link: random 256-bit token, only its SHA-256 stored, expiring (Phase 2).
-- Console: hashed passwords (argon2/bcrypt), HttpOnly Secure SameSite session cookies, CSRF token, roles `admin`/`ops_agent`, brand scoping on every query (Phase 3).
+- Console: PBKDF2-SHA256 password hashes, HMAC-signed bearer token (8 h) with a CSRF value, header `Authorization` + `X-CSRF-Token` (chosen over cookies because the dev frontend and API run on different ports), roles `admin`/`ops_agent`, brand scoping on every query (Phase 3).
 - PII masking layer before every LLM call and in every log line; API keys and tokens never logged.
 - Webhook payloads are untrusted; confirm with a read; no fields from the webhook are trusted.
 - SSRF: the TMS base URL is fixed from config; the webhook URL is not fetched by us. Grader hooks are limited to the sandbox TMS host.

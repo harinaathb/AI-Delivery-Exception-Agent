@@ -20,6 +20,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -32,6 +33,27 @@ def utcnow() -> datetime:
 
 def new_id() -> str:
     return uuid.uuid4().hex
+
+
+# States in which a shipment already has a live conversation.
+ACTIVE_STATES = (
+    "NEW",
+    "AWAITING_REPLY",
+    "COLLECTING",
+    "AWAITING_CONFIRMATION",
+    "EXECUTING",
+    "REMINDER_SENT",
+    "HUMAN",
+)
+TERMINAL_STATES = (
+    "RESOLVED",
+    "RTO_CONFIRMED",
+    "OPTED_OUT",
+    "CLOSED_POLITELY",
+    "HANDED_TO_OPS",
+    "PENDING_OPS",
+)
+ACTIVE_SQL = "(" + ", ".join(f"'{s}'" for s in ACTIVE_STATES) + ")"
 
 
 class Brand(Base):
@@ -133,6 +155,13 @@ class Conversation(Base):
     __table_args__ = (
         Index("ix_conversations_shipment_state", "shipment_id", "state"),
         Index("ix_conversations_tenant_state", "tenant_id", "state"),
+        Index(
+            "uq_conversations_active_shipment",
+            "shipment_id",
+            unique=True,
+            sqlite_where=text(f"state IN {ACTIVE_SQL}"),
+            postgresql_where=text(f"state IN {ACTIVE_SQL}"),
+        ),
     )
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
@@ -147,6 +176,11 @@ class Conversation(Base):
     # Tokenised customer link: only the hash is stored
     link_token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     link_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    # Per-conversation TMS API key for the grader hooks (Fernet-encrypted, never logged)
+    tms_key_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Agent working memory (pending address, pending outcome, counters, operator notes)
+    meta: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     # Structured outcome
     outcome_action: Mapped[str | None] = mapped_column(String(40), nullable=True)

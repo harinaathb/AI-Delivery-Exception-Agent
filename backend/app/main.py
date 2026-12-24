@@ -1,7 +1,8 @@
-"""FastAPI application entry point (Phase 1).
+"""FastAPI application entry point.
 
-Routes: health, readiness, TMS webhook hint, manual poll trigger.
-The conversation agent and grader hooks arrive in Phase 2.
+Routes: health, readiness, TMS webhook hint, manual poll trigger, customer chat
+(tokenised link), grader eval hooks (behind ENABLE_EVAL_HOOKS), and the ops
+console API (auth, conversations, takeover, metrics, brand config).
 """
 
 from __future__ import annotations
@@ -20,10 +21,16 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.agent.orchestrator import Orchestrator
+from app.auth import ensure_admin
 from app.config import Settings
+from app.context import AppContext
 from app.db import create_engine_and_session
+from app.llm import build_llm
 from app.logging import configure_logging, get_logger, request_id_var
 from app.models import Base
+from app.routes import chat as chat_routes
+from app.routes import ops as ops_routes
 from app.tms.client import TmsClient
 from app.tms.errors import TmsError
 from app.tms.ingestion import handle_webhook_hint, poll_ndrs
@@ -32,7 +39,7 @@ from app.tms.writes import WriteService
 log = get_logger("app.api")
 
 SERVICE_NAME = "dellivery-ndr-agent"
-SERVICE_VERSION = "0.1.0"
+SERVICE_VERSION = "0.3.0"
 
 
 def _token_ok(expected: str, supplied: str | None) -> bool:
@@ -86,11 +93,26 @@ async def _reconcile_loop(app: FastAPI) -> None:
         log.warning("reconcile_pending_error", extra={"error": type(exc).__name__})
 
 
+async def _reminder_loop(app: FastAPI) -> None:
+    ctx: AppContext = app.state.ctx
+    while True:
+        try:
+            acted = await ctx.orchestrator.run_reminders()
+            if acted:
+                log.info("reminder_cycle", extra={"acted": acted})
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            log.warning("reminder_error", extra={"error": type(exc).__name__})
+        await asyncio.sleep(ctx.settings.reminder_poll_interval_seconds)
+
+
 def create_app(
     settings: Settings | None = None,
     *,
     session_factory: async_sessionmaker[AsyncSession] | None = None,
     tms_client: TmsClient | None = None,
+    tms_client_factory: Any = None,
 ) -> FastAPI:
     settings = settings or Settings.from_env()
 
@@ -118,11 +140,28 @@ def create_app(
                 backoff_cap=settings.tms_backoff_cap_seconds,
                 rate_limit_per_minute=settings.tms_rate_limit_per_minute,
             )
+        llm = build_llm(settings)
+        orchestrator = Orchestrator(factory, llm, settings=settings)
+        app.state.ctx = AppContext(
+            settings=settings,
+            session_factory=factory,
+            llm=llm,
+            orchestrator=orchestrator,
+            default_tms_client=app.state.tms_client,
+        )
+        if tms_client_factory is not None:
+            app.state.ctx.client_factory = tms_client_factory
+        try:
+            await ensure_admin(factory, settings)
+        except Exception as exc:
+            log.warning("admin_seed_error", extra={"error": type(exc).__name__})
         bg_tasks: list[asyncio.Task] = []
         if app.state.tms_client is not None:
             bg_tasks.append(asyncio.create_task(_reconcile_loop(app)))
             if settings.enable_poller:
                 bg_tasks.append(asyncio.create_task(_poller_loop(app)))
+        if settings.enable_reminder_scheduler and not settings.environment == "test":
+            bg_tasks.append(asyncio.create_task(_reminder_loop(app)))
         log.info(
             "startup",
             extra={
@@ -157,6 +196,9 @@ def create_app(
     app.state.settings = settings
     app.state.session_factory = session_factory
     app.state.tms_client = tms_client
+
+    app.include_router(chat_routes.router)
+    app.include_router(ops_routes.router)
 
     app.add_middleware(
         CORSMiddleware,

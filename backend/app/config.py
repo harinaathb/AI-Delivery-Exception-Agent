@@ -65,6 +65,8 @@ class Settings:
 
     # Grader hooks (Phase 2)
     enable_eval_hooks: bool = False
+    reminder_poll_interval_seconds: int = 30
+    enable_reminder_scheduler: bool = True
 
     # LLM (Phase 2)
     llm_provider: str = "mock"
@@ -74,11 +76,16 @@ class Settings:
     llm_timeout_seconds: float = 12.0
     llm_spend_cap_usd_per_day: float = 5.0
 
-    # Security (later phases)
+    # Security
     encryption_key: str = ""
     pii_hash_pepper: str = "dev-pepper-change-me"
     session_secret: str = ""
-    cors_origins: list[str] = field(default_factory=lambda: ["http://localhost:5173"])
+    cors_origins: list[str] = field(
+        default_factory=lambda: ["http://localhost:5173", "http://127.0.0.1:5173"]
+    )
+    # Ops console bootstrap admin (created at startup when set and missing)
+    ops_admin_email: str = ""
+    ops_admin_password: str = ""
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -102,6 +109,8 @@ class Settings:
             tms_webhook_token=os.environ.get("TMS_WEBHOOK_TOKEN", ""),
             admin_token=os.environ.get("ADMIN_TOKEN", ""),
             enable_eval_hooks=_bool("ENABLE_EVAL_HOOKS", False),
+            reminder_poll_interval_seconds=_int("REMINDER_POLL_INTERVAL_SECONDS", 30),
+            enable_reminder_scheduler=_bool("ENABLE_REMINDER_SCHEDULER", True),
             llm_provider=os.environ.get("LLM_PROVIDER", "mock"),
             llm_api_key=os.environ.get("LLM_API_KEY", ""),
             llm_model=os.environ.get("LLM_MODEL", ""),
@@ -111,7 +120,9 @@ class Settings:
             encryption_key=os.environ.get("ENCRYPTION_KEY", ""),
             pii_hash_pepper=os.environ.get("PII_HASH_PEPPER", "dev-pepper-change-me"),
             session_secret=os.environ.get("SESSION_SECRET", ""),
-            cors_origins=_list("CORS_ORIGINS", ["http://localhost:5173"]),
+            cors_origins=_list("CORS_ORIGINS", ["http://localhost:5173", "http://127.0.0.1:5173"]),
+            ops_admin_email=os.environ.get("OPS_ADMIN_EMAIL", ""),
+            ops_admin_password=os.environ.get("OPS_ADMIN_PASSWORD", ""),
         )
 
     def is_production(self) -> bool:

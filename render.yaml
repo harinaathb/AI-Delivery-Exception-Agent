@@ -1,0 +1,62 @@
+# Render blueprint for the NDR rescue agent.
+# In Render: New -> Blueprint -> pick this repo. Render reads this file from the repo root.
+# Secrets use sync: false, so Render asks for them in the dashboard and they stay out of git.
+services:
+  - type: web
+    name: ndr-rescue-backend
+    runtime: docker
+    plan: free
+    region: frankfurt
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: AUTO_CREATE_TABLES
+        value: "false"
+      - key: LOG_LEVEL
+        value: INFO
+      - key: TMS_BASE_URL
+        value: https://d2fx6o52qv8n2b.cloudfront.net
+      - key: TMS_ALLOWED_HOSTS
+        value: d2fx6o52qv8n2b.cloudfront.net
+      - key: LLM_PROVIDER
+        value: openai
+      - key: LLM_MODEL
+        value: gemini-2.5-flash
+      - key: LLM_BASE_URL
+        value: https://generativelanguage.googleapis.com/v1beta/openai/chat/completions
+      - key: DATABASE_URL
+        sync: false
+      - key: SESSION_SECRET
+        sync: false
+      - key: ENCRYPTION_KEY
+        sync: false
+      - key: PII_HASH_PEPPER
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: OPS_ADMIN_EMAIL
+        sync: false
+      - key: OPS_ADMIN_PASSWORD
+        sync: false
+      - key: TMS_API_KEY
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+
+  - type: web
+    name: ndr-rescue-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_BASE_URL
+        sync: false
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

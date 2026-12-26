@@ -61,6 +61,23 @@ The backend start command runs `alembic upgrade head`, then `uvicorn` on `$PORT`
 
 Free plan notes: services sleep after 5–10 minutes without traffic, and the first request wakes them. Open the backend URL once before a demo. Use one backend replica.
 
+## Render (free plan)
+
+One blueprint file `render.yaml` at the repo root creates two services: the backend as a Docker web service and the frontend as a static site (CDN, no sleep). Database is Supabase.
+
+1. Push this repo to GitHub.
+2. In Render: **New** → **Blueprint** → pick the repo. Render reads `render.yaml` and shows two services: `ndr-rescue-backend` and `ndr-rescue-frontend`.
+3. Fill the `sync: false` variables in the form:
+   - Backend: `DATABASE_URL` (the Supabase pooler URL, `postgresql+psycopg://...`), `SESSION_SECRET`, `ENCRYPTION_KEY`, `PII_HASH_PEPPER`, `OPS_ADMIN_EMAIL`, `OPS_ADMIN_PASSWORD`, `TMS_API_KEY`, `LLM_API_KEY`, `CORS_ORIGINS` (use a placeholder HTTPS URL for now, for example `https://example.com`).
+   - Frontend: `VITE_API_BASE_URL` (use a placeholder HTTPS URL for now, for example `https://example.com`).
+4. Click **Deploy Blueprint**. Wait for both services to be live.
+5. Copy the backend URL (like `https://ndr-rescue-backend-xxxx.onrender.com`) and the frontend URL (like `https://ndr-rescue-frontend-xxxx.onrender.com`).
+6. Backend → **Environment** → set `CORS_ORIGINS` = frontend URL (exact origin, no trailing slash, no `*`) → save (Render redeploys).
+7. Frontend → **Environment** → set `VITE_API_BASE_URL` = backend URL → save and redeploy (the value is baked into the build).
+8. Check `https://<backend>/healthz` and `https://<backend>/readyz` return 200.
+
+The backend image runs `backend/start.sh`: it runs `alembic upgrade head`, then `uvicorn` on `$PORT` (Render sets `PORT`, default 10000). The free web service sleeps after 15 minutes without traffic, and the first request wakes it (about one minute). Free web services cannot run pre-deploy commands, so migrations run in the start script.
+
 ## Deploy steps
 
 1. Build and push the backend image from `backend/Dockerfile` (runs as non-root `appuser`) and the frontend image from `frontend/Dockerfile`. Pass `VITE_API_BASE_URL` as a build arg: it is baked into the browser bundle.

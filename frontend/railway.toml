@@ -1,0 +1,15 @@
+# Railway config for the frontend service.
+# In Railway: Service Settings -> Source -> Root Directory = frontend
+#             Service Settings -> Source -> Railway Config File = /frontend/railway.toml
+# Set the service variable VITE_API_BASE_URL to the backend public URL.
+# It is passed as a Docker build arg (the Dockerfile declares ARG VITE_API_BASE_URL).
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+healthcheckPath = "/"
+healthcheckTimeout = 60
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 10

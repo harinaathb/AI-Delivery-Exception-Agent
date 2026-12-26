@@ -46,6 +46,21 @@ Optional:
 | `MAX_REQUEST_BYTES` | `1000000` | Larger bodies get 413 `PAYLOAD_TOO_LARGE`. |
 | `DATA_RETENTION_DAYS` | `90` | Used by the retention script. |
 
+## Railway (free plan)
+
+Two services from the same GitHub repo, plus Supabase for the database.
+
+1. Create a project at https://railway.com/ and choose **Deploy from GitHub repo** → `AI-Delivery-Exception-Agent`. Pick the region **EU West** (same region as the Supabase pooler).
+2. **Backend service**: Settings → Source → Root Directory = `backend`; Railway Config File = `/backend/railway.toml`. Add the variables from `.env` (all of them; do not add `DATABASE_URL` from a local file by mistake). Set `ENVIRONMENT=production`.
+3. Backend → Settings → Networking → **Generate Domain**. This is your backend URL.
+4. **Frontend service**: New Service → GitHub repo → same repo. Root Directory = `frontend`; Railway Config File = `/frontend/railway.toml`. Variables: `VITE_API_BASE_URL` = backend URL. Generate a domain. This is your frontend URL.
+5. Set backend `CORS_ORIGINS` = frontend URL (no `*`), then redeploy the backend.
+6. Check `https://<backend>/healthz` and `https://<backend>/readyz` return 200.
+
+The backend start command runs `alembic upgrade head`, then `uvicorn` on `$PORT`. The frontend nginx listens on `$PORT` (default 80). Railway variables that match a Dockerfile `ARG` (such as `VITE_API_BASE_URL`) are passed at build time; change it, then redeploy to rebuild.
+
+Free plan notes: services sleep after 5–10 minutes without traffic, and the first request wakes them. Open the backend URL once before a demo. Use one backend replica.
+
 ## Deploy steps
 
 1. Build and push the backend image from `backend/Dockerfile` (runs as non-root `appuser`) and the frontend image from `frontend/Dockerfile`. Pass `VITE_API_BASE_URL` as a build arg: it is baked into the browser bundle.

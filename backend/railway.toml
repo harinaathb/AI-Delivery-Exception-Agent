@@ -1,0 +1,15 @@
+# Railway config for the backend service.
+# In Railway: Service Settings -> Source -> Root Directory = backend
+#             Service Settings -> Source -> Railway Config File = /backend/railway.toml
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+# Run migrations, then start the API on the port Railway gives us.
+startCommand = "sh -c 'python -m alembic upgrade head && python -m uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}'"
+healthcheckPath = "/healthz"
+healthcheckTimeout = 120
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 10

@@ -140,6 +140,31 @@ async def test_change_password(test_settings, db, ops_fake, tms_client):
         assert new_admin["user"]["role"] == "admin"
 
 
+async def test_reset_password_with_recovery_key(test_settings, db, ops_fake, tms_client):
+    tms_client = _client(ops_fake)
+    # Without OPS_RESET_KEY the reset endpoint is disabled.
+    app = create_app(test_settings, session_factory=db, tms_client=tms_client)
+    await _seed(app, db, ops_fake, tms_client)
+    body = {"email": "admin@test.com", "reset_key": "reset-key-123456", "new_password": "brand-new-pw-1"}
+    async with app.router.lifespan_context(app):
+        r = await _request(app, "POST", "/api/auth/reset-password", json=body)
+        assert r.status_code == 503 and r.json()["detail"]["code"] == "RESET_DISABLED"
+        # Turn the recovery key on for the running app.
+        app.state.ctx.settings.ops_reset_key = "reset-key-123456"
+        r = await _request(
+            app, "POST", "/api/auth/reset-password", json={**body, "reset_key": "wrong-key-000000"}
+        )
+        assert r.status_code == 400 and r.json()["detail"]["code"] == "RESET_FAILED"
+        r = await _request(app, "POST", "/api/auth/reset-password", json={**body, "new_password": "short"})
+        assert r.status_code == 422
+        r = await _request(app, "POST", "/api/auth/reset-password", json=body)
+        assert r.status_code == 200 and r.json()["ok"] is True
+        r = await _request(app, "POST", "/api/auth/login", json={"email": "admin@test.com", "password": "pw-admin"})
+        assert r.status_code == 401
+        new_admin = await _login(app, "admin@test.com", "brand-new-pw-1")
+        assert new_admin["user"]["role"] == "admin"
+
+
 async def test_brand_scoping_on_list_and_detail(test_settings, db, ops_fake, tms_client):
     tms_client = _client(ops_fake)
     app = create_app(test_settings, session_factory=db, tms_client=tms_client)

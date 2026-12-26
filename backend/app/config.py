@@ -91,6 +91,8 @@ class Settings:
     # Ops console bootstrap admin (created at startup when set and missing)
     ops_admin_email: str = ""
     ops_admin_password: str = ""
+    # Recovery key for the "Forgot password" form on the ops sign-in page. Empty = reset disabled.
+    ops_reset_key: str = ""
 
     @classmethod
     def from_env(cls) -> Settings:
@@ -131,6 +133,7 @@ class Settings:
             cors_origins=_list("CORS_ORIGINS", ["http://localhost:5173", "http://127.0.0.1:5173"]),
             ops_admin_email=os.environ.get("OPS_ADMIN_EMAIL", ""),
             ops_admin_password=os.environ.get("OPS_ADMIN_PASSWORD", ""),
+            ops_reset_key=os.environ.get("OPS_RESET_KEY", ""),
         )
 
     def is_production(self) -> bool:

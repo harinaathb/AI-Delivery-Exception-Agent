@@ -42,6 +42,8 @@ services:
         sync: false
       - key: OPS_ADMIN_PASSWORD
         sync: false
+      - key: OPS_RESET_KEY
+        sync: false
       - key: TMS_API_KEY
         sync: false
       - key: LLM_API_KEY

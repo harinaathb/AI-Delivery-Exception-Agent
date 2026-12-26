@@ -38,6 +38,7 @@ Optional:
 
 | Variable | Default | Note |
 | :--- | --: | :--- |
+| `OPS_RESET_KEY` | empty | Recovery key (12+ characters) for the **Forgot password?** form on the ops sign-in page. Empty disables the form. |
 | `ENABLE_EVAL_HOOKS` | `false` | Turn on only while a grader runs. |
 | `ENABLE_POLLER` | `false` | Turn on to poll the TMS for new NDRs. |
 | `TMS_WEBHOOK_TOKEN`, `ADMIN_TOKEN` | empty | Empty means the endpoint is disabled. Use long random values. |

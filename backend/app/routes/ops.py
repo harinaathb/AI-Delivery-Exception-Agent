@@ -158,6 +158,12 @@ class ChangePasswordIn(BaseModel):
     new_password: str = Field(min_length=8, max_length=200)
 
 
+class ResetPasswordIn(BaseModel):
+    email: str = Field(max_length=200)
+    reset_key: str = Field(min_length=1, max_length=200)
+    new_password: str = Field(min_length=8, max_length=200)
+
+
 class TakeoverIn(BaseModel):
     version: int | None = None
 
@@ -236,6 +242,30 @@ async def change_password(body: ChangePasswordIn, request: Request) -> dict[str,
             raise _err(401, "UNAUTHENTICATED", "User is not active.")
         if not verify_password(body.current_password, row.password_hash):
             raise _err(400, "WRONG_PASSWORD", "The current password is not correct.")
+        row.password_hash = hash_password(body.new_password)
+        await session.commit()
+    return {"ok": True}
+
+
+@router.post("/api/auth/reset-password")
+async def reset_password(body: ResetPasswordIn, request: Request) -> dict[str, Any]:
+    """Set a new password with the recovery key from OPS_RESET_KEY (forgot-password flow)."""
+    ctx = _ctx(request)
+    expected = ctx.settings.ops_reset_key or ""
+    if len(expected) < 12:
+        raise _err(503, "RESET_DISABLED", "Password reset is not enabled. Set OPS_RESET_KEY on the server.")
+    email = body.email.strip().lower()
+    key = "reset|" + _login_key(request, email)
+    now_mono = time.monotonic()
+    if len(_recent_login_failures(key, now_mono)) >= LOGIN_MAX_FAILURES:
+        raise _err(429, "TOO_MANY_ATTEMPTS", "Too many attempts. Try again later.")
+    key_ok = hmac.compare_digest(body.reset_key, expected)
+    async with ctx.session_factory() as session:
+        row = (await session.execute(select(User).where(User.email == email))).scalar_one_or_none()
+        if not key_ok or row is None or not row.is_active:
+            _login_failures.setdefault(key, []).append(now_mono)
+            raise _err(400, "RESET_FAILED", "Email or reset key is not correct.")
+        _login_failures.pop(key, None)
         row.password_hash = hash_password(body.new_password)
         await session.commit()
     return {"ok": True}

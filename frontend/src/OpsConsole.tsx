@@ -121,12 +121,30 @@ function errText(e: unknown): string {
 // --- Login -----------------------------------------------------------------
 
 function LoginForm({ onLogin }: { onLogin: (s: Session) => void }) {
+  const [mode, setMode] = useState<'login' | 'reset'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [resetKey, setResetKey] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function submit() {
+  const inputCls =
+    'mt-1 w-full rounded-lg border border-line bg-midnight px-3 py-2 text-sm text-white focus:border-lime focus:outline-none';
+
+  function switchMode(next: 'login' | 'reset') {
+    setMode(next);
+    setError(null);
+    setNotice(null);
+    setPassword('');
+    setResetKey('');
+    setNewPassword('');
+    setConfirmPassword('');
+  }
+
+  async function submitLogin() {
     setBusy(true);
     setError(null);
     try {
@@ -140,16 +158,54 @@ function LoginForm({ onLogin }: { onLogin: (s: Session) => void }) {
     }
   }
 
+  async function submitReset() {
+    setError(null);
+    setNotice(null);
+    if (newPassword.length < 8) {
+      setError('The new password must have at least 8 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError('The new password and the confirmation do not match.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await api('/api/auth/reset-password', {
+        method: 'POST',
+        body: { email, reset_key: resetKey, new_password: newPassword },
+      });
+      setMode('login');
+      setPassword('');
+      setResetKey('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setNotice('Password reset. Sign in with the new password.');
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <main className="flex min-h-screen items-center justify-center bg-midnight p-6">
       <section className="w-full max-w-sm rounded-xl border border-line bg-surface p-8">
         <p className="text-xs font-medium tracking-wide text-neutral-400">DELLIVERY NDR AGENT</p>
-        <h1 className="mt-1 text-2xl font-semibold text-white">Ops console sign in</h1>
+        <h1 className="mt-1 text-2xl font-semibold text-white">
+          {mode === 'login' ? 'Ops console sign in' : 'Reset password'}
+        </h1>
+        {mode === 'reset' && (
+          <p className="mt-2 text-sm text-neutral-400">
+            Enter the recovery key from the server settings (OPS_RESET_KEY) and choose a new password.
+          </p>
+        )}
         <form
           className="mt-6 space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
-            void submit();
+            if (mode === 'login') void submitLogin();
+            else void submitReset();
           }}
         >
           <div>
@@ -163,26 +219,78 @@ function LoginForm({ onLogin }: { onLogin: (s: Session) => void }) {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
-              className="mt-1 w-full rounded-lg border border-line bg-midnight px-3 py-2 text-sm text-white focus:border-lime focus:outline-none"
+              className={inputCls}
             />
           </div>
-          <div>
-            <label htmlFor="ops-password" className="text-sm text-neutral-200">
-              Password
-            </label>
-            <input
-              id="ops-password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              className="mt-1 w-full rounded-lg border border-line bg-midnight px-3 py-2 text-sm text-white focus:border-lime focus:outline-none"
-            />
-          </div>
+          {mode === 'login' ? (
+            <div>
+              <label htmlFor="ops-password" className="text-sm text-neutral-200">
+                Password
+              </label>
+              <input
+                id="ops-password"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                className={inputCls}
+              />
+            </div>
+          ) : (
+            <>
+              <div>
+                <label htmlFor="ops-reset-key" className="text-sm text-neutral-200">
+                  Recovery key
+                </label>
+                <input
+                  id="ops-reset-key"
+                  type="password"
+                  autoComplete="off"
+                  value={resetKey}
+                  onChange={(e) => setResetKey(e.target.value)}
+                  required
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label htmlFor="ops-new-password" className="text-sm text-neutral-200">
+                  New password (8+ characters)
+                </label>
+                <input
+                  id="ops-new-password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  required
+                  className={inputCls}
+                />
+              </div>
+              <div>
+                <label htmlFor="ops-confirm-password" className="text-sm text-neutral-200">
+                  Confirm new password
+                </label>
+                <input
+                  id="ops-confirm-password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  required
+                  className={inputCls}
+                />
+              </div>
+            </>
+          )}
           {error && (
             <p role="alert" className="text-sm text-red-400">
               {error}
+            </p>
+          )}
+          {notice && (
+            <p role="status" className="text-sm text-lime">
+              {notice}
             </p>
           )}
           <button
@@ -190,9 +298,26 @@ function LoginForm({ onLogin }: { onLogin: (s: Session) => void }) {
             disabled={busy}
             className="w-full rounded-lg bg-lime px-4 py-2 text-sm font-semibold text-black disabled:opacity-50"
           >
-            {busy ? 'Signing in' : 'Sign in'}
+            {mode === 'login'
+              ? busy
+                ? 'Signing in'
+                : 'Sign in'
+              : busy
+                ? 'Resetting'
+                : 'Reset password'}
           </button>
         </form>
+        <div className="mt-4 text-center text-sm">
+          {mode === 'login' ? (
+            <button type="button" onClick={() => switchMode('reset')} className="text-neutral-300 underline hover:text-white">
+              Forgot password?
+            </button>
+          ) : (
+            <button type="button" onClick={() => switchMode('login')} className="text-neutral-300 underline hover:text-white">
+              Back to sign in
+            </button>
+          )}
+        </div>
       </section>
     </main>
   );

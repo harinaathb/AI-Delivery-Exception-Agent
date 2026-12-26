@@ -9,7 +9,9 @@ An AI agent that reaches customers after a failed cash-on-delivery (COD) attempt
 
 Built for **India AI Open** by **AccioJob**
 
-Try: _live link will be added after deployment_
+Try: [Ops Console](https://ndr-rescue-frontend.onrender.com/ops) · [Backend API](https://ndr-rescue-backend.onrender.com/healthz)
+
+> Free Render backend sleeps after 15 minutes without traffic. The first request can take about 1 minute to wake it.
 
 ## The Problem
 

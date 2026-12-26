@@ -107,6 +107,39 @@ async def test_login_and_auth_errors(test_settings, db, ops_fake, tms_client):
         assert r.status_code == 403  # missing CSRF
 
 
+async def test_change_password(test_settings, db, ops_fake, tms_client):
+    tms_client = _client(ops_fake)
+    app = create_app(test_settings, session_factory=db, tms_client=tms_client)
+    await _seed(app, db, ops_fake, tms_client)
+    async with app.router.lifespan_context(app):
+        admin = await _login(app, "admin@test.com", "pw-admin")
+        body = {"current_password": "pw-admin", "new_password": "new-secret-123"}
+        r = await _request(app, "POST", "/api/auth/change-password", json=body, headers=_auth(admin))
+        assert r.status_code == 403  # missing CSRF
+        r = await _request(
+            app,
+            "POST",
+            "/api/auth/change-password",
+            json={"current_password": "wrong-pw", "new_password": "new-secret-123"},
+            headers=_auth(admin, write=True),
+        )
+        assert r.status_code == 400 and r.json()["detail"]["code"] == "WRONG_PASSWORD"
+        r = await _request(
+            app,
+            "POST",
+            "/api/auth/change-password",
+            json={"current_password": "pw-admin", "new_password": "short"},
+            headers=_auth(admin, write=True),
+        )
+        assert r.status_code == 422
+        r = await _request(app, "POST", "/api/auth/change-password", json=body, headers=_auth(admin, write=True))
+        assert r.status_code == 200 and r.json()["ok"] is True
+        r = await _request(app, "POST", "/api/auth/login", json={"email": "admin@test.com", "password": "pw-admin"})
+        assert r.status_code == 401
+        new_admin = await _login(app, "admin@test.com", "new-secret-123")
+        assert new_admin["user"]["role"] == "admin"
+
+
 async def test_brand_scoping_on_list_and_detail(test_settings, db, ops_fake, tms_client):
     tms_client = _client(ops_fake)
     app = create_app(test_settings, session_factory=db, tms_client=tms_client)

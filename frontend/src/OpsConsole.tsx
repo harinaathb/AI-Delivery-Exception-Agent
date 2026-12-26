@@ -1118,6 +1118,135 @@ function BrandsTab({ session }: { session: Session }) {
   );
 }
 
+// --- Change password -------------------------------------------------------
+
+function ChangePasswordDialog({ session, onClose }: { session: Session; onClose: () => void }) {
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function submit() {
+    setError(null);
+    setDone(null);
+    if (next.length < 8) {
+      setError('The new password must have at least 8 characters.');
+      return;
+    }
+    if (next !== confirm) {
+      setError('The new password and the confirmation do not match.');
+      return;
+    }
+    if (next === current) {
+      setError('The new password must be different from the current password.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await api('/api/auth/change-password', {
+        method: 'POST',
+        body: { current_password: current, new_password: next },
+        token: session.token,
+        csrf: session.csrf,
+      });
+      setCurrent('');
+      setNext('');
+      setConfirm('');
+      setDone('Password changed. Use the new password at the next sign in.');
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-label="Change password">
+      <section className="w-full max-w-sm rounded-xl border border-line bg-surface p-6">
+        <h2 className="text-lg font-semibold text-white">Change password</h2>
+        <form
+          className="mt-4 space-y-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit();
+          }}
+        >
+          <div>
+            <label htmlFor="cur-pw" className="text-sm text-neutral-200">
+              Current password
+            </label>
+            <input
+              id="cur-pw"
+              type="password"
+              autoComplete="current-password"
+              value={current}
+              onChange={(e) => setCurrent(e.target.value)}
+              required
+              className="mt-1 w-full rounded-lg border border-line bg-midnight px-3 py-2 text-sm text-white focus:border-lime focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="new-pw" className="text-sm text-neutral-200">
+              New password (8+ characters)
+            </label>
+            <input
+              id="new-pw"
+              type="password"
+              autoComplete="new-password"
+              value={next}
+              onChange={(e) => setNext(e.target.value)}
+              required
+              className="mt-1 w-full rounded-lg border border-line bg-midnight px-3 py-2 text-sm text-white focus:border-lime focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="confirm-pw" className="text-sm text-neutral-200">
+              Confirm new password
+            </label>
+            <input
+              id="confirm-pw"
+              type="password"
+              autoComplete="new-password"
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              required
+              className="mt-1 w-full rounded-lg border border-line bg-midnight px-3 py-2 text-sm text-white focus:border-lime focus:outline-none"
+            />
+          </div>
+          {error && (
+            <p role="alert" className="text-sm text-red-400">
+              {error}
+            </p>
+          )}
+          {done && (
+            <p role="status" className="text-sm text-lime">
+              {done}
+            </p>
+          )}
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-lg border border-line px-4 py-2 text-sm text-white"
+            >
+              Close
+            </button>
+            <button
+              type="submit"
+              disabled={busy}
+              className="rounded-lg bg-lime px-4 py-2 text-sm font-semibold text-black disabled:opacity-50"
+            >
+              {busy ? 'Saving' : 'Change password'}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
+}
+
 // --- Shell -----------------------------------------------------------------
 
 type Tab = 'conversations' | 'attention' | 'metrics' | 'brands';
@@ -1125,6 +1254,7 @@ type Tab = 'conversations' | 'attention' | 'metrics' | 'brands';
 export default function OpsConsole() {
   const [session, setSession] = useState<Session | null>(() => loadSession());
   const [tab, setTab] = useState<Tab>('conversations');
+  const [showChangePw, setShowChangePw] = useState(false);
 
   useEffect(() => {
     if (!session) return;
@@ -1157,6 +1287,13 @@ export default function OpsConsole() {
             </span>
             <button
               type="button"
+              onClick={() => setShowChangePw(true)}
+              className="rounded-lg border border-line px-3 py-1.5 text-white"
+            >
+              Change password
+            </button>
+            <button
+              type="button"
               onClick={() => {
                 sessionStorage.removeItem(SESSION_KEY);
                 setSession(null);
@@ -1185,6 +1322,7 @@ export default function OpsConsole() {
           ))}
         </nav>
       </header>
+      {showChangePw && <ChangePasswordDialog session={session} onClose={() => setShowChangePw(false)} />}
       <main className="mx-auto max-w-7xl px-4 py-5">
         {tab === 'conversations' && <ConversationsTab session={session} attentionOnly={false} />}
         {tab === 'attention' && <ConversationsTab session={session} attentionOnly />}

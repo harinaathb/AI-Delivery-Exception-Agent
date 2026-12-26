@@ -21,7 +21,7 @@ from sqlalchemy import select, update
 
 from app.agent.guard import contains_forbidden
 from app.agent.orchestrator import OUTCOME_TO_ACTION
-from app.auth import OpsUser, session_secret, verify_password, verify_session_token
+from app.auth import OpsUser, hash_password, session_secret, verify_password, verify_session_token
 from app.context import AppContext
 from app.models import (
     Brand,
@@ -153,6 +153,11 @@ class LoginIn(BaseModel):
     password: str = Field(max_length=200)
 
 
+class ChangePasswordIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=200)
+    new_password: str = Field(min_length=8, max_length=200)
+
+
 class TakeoverIn(BaseModel):
     version: int | None = None
 
@@ -216,6 +221,23 @@ async def me(request: Request) -> dict[str, Any]:
 @router.post("/api/auth/logout")
 async def logout(request: Request) -> dict[str, Any]:
     await _require_user(request, write=True)
+    return {"ok": True}
+
+
+@router.post("/api/auth/change-password")
+async def change_password(body: ChangePasswordIn, request: Request) -> dict[str, Any]:
+    user = await _require_user(request, write=True)
+    if body.new_password == body.current_password:
+        raise _err(400, "SAME_PASSWORD", "The new password must be different from the current password.")
+    ctx = _ctx(request)
+    async with ctx.session_factory() as session:
+        row = await session.get(User, user.id)
+        if row is None or not row.is_active:
+            raise _err(401, "UNAUTHENTICATED", "User is not active.")
+        if not verify_password(body.current_password, row.password_hash):
+            raise _err(400, "WRONG_PASSWORD", "The current password is not correct.")
+        row.password_hash = hash_password(body.new_password)
+        await session.commit()
     return {"ok": True}
 
 

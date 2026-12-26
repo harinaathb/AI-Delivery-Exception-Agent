@@ -13,6 +13,20 @@ Try: [Ops Console](https://ndr-rescue-frontend.onrender.com/ops) · [Backend API
 
 > Free Render backend sleeps after 15 minutes without traffic. The first request can take about 1 minute to wake it.
 
+## Test logins
+
+The live demo has one account. There is no sign-up page.
+
+| Role | Email | Password |
+| :--- | :--- | :--- |
+| admin | harinaath.b2024official@gmail.com | `Pqs4+JW!BWaAn=Xvpg8GGgEb` |
+
+This is demo data only. Do not use this password anywhere else.
+
+- **Change password:** sign in, then click **Change password** in the top bar.
+- **Forgot password:** click **Forgot password?** on the sign-in page and type the recovery key set in `OPS_RESET_KEY` on the server. Without that key the form does nothing.
+- **Customers** do not sign in. Each customer gets a private link `/chat/<token>` for one order.
+
 ## The Problem
 
 Dellivery ships for 2,000 D2C brands. About 18% of COD orders fail on the first attempt, and each return to origin (RTO) costs the brand ₹150–200. Today the operations team calls customers by hand.
@@ -43,7 +57,7 @@ Dellivery ships for 2,000 D2C brands. About 18% of COD orders fail on the first 
 
 ### 3. Ops Console
 
-- Live shipment list with filters, conversation view and per-shipment timeline.
+- Conversation list with filters, conversation view and per-shipment timeline.
 - Human takeover and metrics: contacted, resolved, rescued % and time to resolve.
 - Midnight black, pure white and lime green theme.
 
@@ -60,7 +74,7 @@ flowchart LR
     OPS -->|"Takeover"| ORC
 ```
 
-Detailed design: [`docs/architecture.md`](docs/architecture.md) · Evaluation: [`docs/evaluation.md`](docs/evaluation.md) · Deployment: [`docs/deployment.md`](docs/deployment.md) · Compliance: [`docs/compliance.md`](docs/compliance.md)
+Detailed design: [`ARCHITECTURE.md`](ARCHITECTURE.md) and [`docs/architecture.md`](docs/architecture.md) · Evaluation: [`docs/evaluation.md`](docs/evaluation.md) · Deployment: [`docs/deployment.md`](docs/deployment.md) · Compliance: [`docs/compliance.md`](docs/compliance.md)
 
 ## Tech Stack
 
@@ -69,9 +83,9 @@ Detailed design: [`docs/architecture.md`](docs/architecture.md) · Evaluation: [
 | Frontend | React, TypeScript, Vite, Tailwind CSS |
 | Backend | Python, FastAPI, Pydantic, SQLAlchemy, Alembic |
 | Database | PostgreSQL |
-| AI | Provider-agnostic LLM interface with a mock provider |
+| AI | Gemini 2.5 Flash in production through an OpenAI-compatible API; provider-agnostic interface with a deterministic mock provider for tests |
 | Testing | pytest, Playwright |
-| Deployment | Docker Compose |
+| Deployment | Render (Docker backend, static frontend), Supabase PostgreSQL, Docker Compose locally |
 
 ## Repository Structure
 
@@ -153,6 +167,8 @@ Ops console API (bearer token from `/api/auth/login`; writes also need `X-CSRF-T
 | `POST` | `/api/auth/login` | Sign in; returns token, CSRF token and user |
 | `GET` | `/api/auth/me` | Current user |
 | `POST` | `/api/auth/logout` | Sign out |
+| `POST` | `/api/auth/change-password` | Change own password (needs current password + CSRF) |
+| `POST` | `/api/auth/reset-password` | Set a new password with the recovery key (`OPS_RESET_KEY`) |
 | `GET` | `/api/ops/conversations` | Filterable list (`state`, `brand_id`, `needs_attention`, `q`) |
 | `GET` | `/api/ops/attention` | Needs-attention queue |
 | `GET` | `/api/ops/conversations/{id}` | Detail with masked PII, messages, timeline, writes |
@@ -171,6 +187,39 @@ Test hooks, available only when `ENABLE_EVAL_HOOKS=true` (Phase 2):
 | :-: | :--- | :--- | :--- |
 | `POST` | `/api/eval/conversations` | `{"awb", "tms_api_key"}` | Starts a conversation for a shipment |
 | `POST` | `/api/eval/conversations/{id}/messages` | `{"text"}` | Delivers a customer message and returns the replies |
+
+## Feature Status
+
+Live on Render (checked 26 Dec 2026):
+
+| Feature | Status |
+| :--- | :--- |
+| NDR poller from TMS sandbox | Works. 250 NDR events and 250 shipments saved. Pauses while the free backend sleeps. |
+| AI chat with Gemini 2.5 Flash | Works. Tested live in English and Hinglish. |
+| Rules: valid dates (IST), no Sunday, serviceable pincode, brand config, STOP in 4 languages, no promise guard | Works. Covered by unit tests. |
+| Write ledger: idempotency key, retry, reconcile by read | Works in tests against a fake TMS. Not every action tested on the live sandbox. |
+| Ops console: list, detail, masked PII, timeline, takeover, reply, handback, actions, attention queue, metrics, brand config | Works. |
+| Change password and forgot password (recovery key) | Added 26 Dec 2026. Endpoints and build checked; form not clicked through in a browser. |
+| Eval hooks (`POST /api/eval/conversations`) | On while evaluation runs (`ENABLE_EVAL_HOOKS=true`). |
+| 300-conversation eval (mock LLM, fake TMS) | 300 / 300 passed. |
+| Unit and API tests | 123 passed (`pytest -q`). |
+
+Known limits:
+
+- One login only: the admin. There is no user management page yet (the schema and checks already support an `ops_agent` role limited to brands).
+- No email sending. Password reset uses a recovery key from server env.
+- The console lists conversations (started chats), not raw shipments. A chat starts by TMS event, the eval hook, or the API; there is no "Start chat" button in the console.
+- Free Render backend sleeps after 15 minutes without traffic, and the poller pauses while it sleeps.
+
+## AI Usage Log
+
+| Where | AI | Use |
+| :--- | :--- | :--- |
+| Runtime (customer chat) | Google Gemini 2.5 Flash, called through the OpenAI-compatible endpoint | Understands the customer reply, picks the next question or proposes a structured outcome. Code checks and executes the outcome. PII is masked before each call. |
+| Runtime (tests, eval, offline) | Built-in mock provider | Deterministic replies so unit tests and the 300-chat eval run offline with no key. |
+| Build time (code, tests, docs) | Freebuff coding agent | Helped write code, tests, docs and this README. Every change was reviewed and checked with tests and builds. |
+
+The LLM never writes to the TMS directly. Prompts and rules live in `backend/app/agent/` and `backend/app/llm/`. Logs and the database contain no API keys or raw tokens. The TMS sandbox holds test data only, not real customer data.
 
 ## Acknowledgements
 

@@ -11,22 +11,6 @@ Built for **India AI Open** by **AccioJob**
 
 Try: [Ops Console](https://ndr-rescue-frontend.onrender.com/ops)
 
-> Free Render backend sleeps after 15 minutes without traffic. The first request can take about 1 minute to wake it.
-
-## Test logins
-
-The live demo has one account. There is no sign-up page.
-
-| Role | Email | Password |
-| :--- | :--- | :--- |
-| admin | harinaath.b2024official@gmail.com | `Pqs4+JW!BWaAn=Xvpg8GGgEb` |
-
-This is demo data only. Do not use this password anywhere else.
-
-- **Change password:** sign in, then click **Change password** in the top bar.
-- **Forgot password:** click **Forgot password?** on the sign-in page and type the recovery key set in `OPS_RESET_KEY` on the server. Without that key the form does nothing.
-- **Customers** do not sign in. Each customer gets a private link `/chat/<token>` for one order.
-
 ## The Problem
 
 Dellivery ships for 2,000 D2C brands. About 18% of COD orders fail on the first attempt, and each return to origin (RTO) costs the brand ₹150–200. Today the operations team calls customers by hand.
